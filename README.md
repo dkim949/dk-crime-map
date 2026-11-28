@@ -1,14 +1,37 @@
 # Berlin Crime Map
 
-Real-time crime & safety incident map for Berlin, powered by open data and community reports.
+An experimental map of selected Berlin Police publications, bike-theft records, and community reports. It is not a crime-rate or personal-safety map.
 
-**Live:** https://frontend-one-green-49.vercel.app
+**Existing demo URL (availability not checked in this review):** https://frontend-one-green-49.vercel.app
 
 ---
 
-## Features
+## Design review · 2026-11-28
 
-- **Choropleth heatmap** — 12 Berlin districts colored by crime density (quantile scale, green→red)
+Three independent Grok Expert passes reviewed the public code for architecture, resident usefulness, and data boundaries. A second round compared small, standalone alternatives. The review covers commit [`ff19c17`](https://github.com/dkim949/dk-crime-map/tree/ff19c176fa7cb156aa180f215abeb373a01b353d). It did not test uptime, production data freshness, or which scheduler is running.
+
+- **Current shape:** the Next.js/Leaflet frontend calls FastAPI, which reads Supabase. A separate pipeline ingests selected police press releases and bike-theft records. GitHub Actions defines a 12-hour schedule; the Render blueprint also defines a 6-hour schedule. These are configurations, not evidence of two active jobs.
+- **Main issue:** [the current legend](frontend/components/MapLegend.tsx) describes its colors as safe or dangerous, while [the map](frontend/components/CrimeMap.tsx) ranks incident counts in the loaded data. Those counts are not representative crime rates or personal safety estimates. An empty view is not evidence of safety. This documentation does not change the running app.
+- **Split boundary:** [Automate Berlin](https://github.com/dkim949/automate-berlin) would take only a small project that solves one resident task and can be run and checked on its own. No full-app migration, shared database, or new live pipeline is planned from this review.
+
+### Small candidates
+
+| Candidate | Resident task and smallest output | Decision |
+|---|---|---|
+| `missing-bike-guide` | When a bike is missing, choose between reporting suspected theft, checking police-held bikes, and contacting municipal lost property. One static page with official links and what to have ready; no input, account, or submission. | **First usability test.** Compare with official pages alone; stop if the guide does not make the next step easier to find. |
+| `police-press-finder` | Find an official press release for one borough and date window. Return matching publication groups and original links; omit article bodies, street markers, and risk labels. | **Conditional.** Test against the [existing Berlin press search](https://www.berlin.de/presse/hilfe/), which already has search, date and publisher filters, and RSS. Stop if borough filtering adds no clear value or cannot preserve unknown/multi-borough cases. |
+| `bike-theft-data-explainer` | Understand what the [official bicycle-theft CSV](https://daten.berlin.de/datensaetze/fahrraddiebstahl-in-berlin) covers, with a small labeled aggregate table. | **Hold.** The catalog lists a [bike-theft map](https://daten.berlin.de/index.php/anwendungen/fahrraddiebstahl-berlin). Only test if a resident question remains unanswered. No individual markers or hotspot scores. |
+| Building blocks | District outlines, source cards, a feed normalizer, or count summaries. | Use only inside an adopted project if needed. Do not ship them as standalone apps. Community reporting, geocoding, AI translation, and a combined incident feed are out of scope. |
+
+### Test before adopting
+
+1. Try the same missing-bike scenarios with and without a one-screen draft. Verify each path against the [police theft guide](https://www.berlin.de/polizei/aufgaben/praevention/diebstahl-und-einbruch/artikel.228483.php), [police-held bikes](https://www.berlin.de/polizei/service/vermissen-sie-ihr-fahrrad/), and [municipal lost property](https://www.berlin.de/ba-tempelhof-schoeneberg/politik-und-verwaltung/aemter/amt-fuer-buergerdienste/fundbuero/). Keep the draft only if people reach the appropriate official next step more easily without mistaking it for a reporting service.
+2. If the press finder is tested, use a small fixture with empty, missing, and multi-borough cases. The November 20 Marienfelde announcement has [a police publication](https://www.berlin.de/polizei/polizeimeldungen/2026/pressemitteilung.1742017.php) and [a prosecutor publication](https://www.berlin.de/generalstaatsanwaltschaft/presse/pressemitteilungen/2026/pressemitteilung.1742012.php). Expect one announcement group with both original links, and no case count inferred from URL count.
+3. Start with fixtures and metadata links. [Police site terms](https://www.berlin.de/polizei/allgemeine-seiten/artikel.40141.php) distinguish attributed press-release reprints from reuse of the broader site collection. Bulk reuse and operational freshness were not validated. Adopt at most one candidate after its user task and source checks pass.
+
+## Existing features
+
+- **Choropleth heatmap** — 12 Berlin districts colored by the counts in the loaded data (relative quantile scale, green to red)
 - **Incident markers** — geometric icons by category (violent / property / other), visible at zoom 12+
 - **Filters** — category (radio), date preset (24h / 7d / 30d / All), district dropdown
 - **Bike theft layer** — LOR centroid-based coordinates, merged into property category
